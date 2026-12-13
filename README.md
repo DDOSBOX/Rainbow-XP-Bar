@@ -1,5 +1,7 @@
 # Rainbow XP Bar (DAHM)
+
 <img width="378" height="28" alt="YztgPM" src="https://github.com/user-attachments/assets/6eb19b62-9172-426a-9d25-b01d8e7c9351" />
+
 **Author:** DDOSBOX  
 **Version:** 1.2
 
