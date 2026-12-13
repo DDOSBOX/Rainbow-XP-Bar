@@ -15,7 +15,7 @@ local state = {
 	value = 1.0,       -- полная яркость (0..1)
 	neon_boost = 0.14, -- подмешивает яркую составляющую для эффекта неона (0..0.35)
 	hue = 0,
-	bar = nil,
+	bars = {},
 }
 
 local function hsv_to_neon_rgb(h, s, v, boost)
@@ -52,27 +52,106 @@ local function hsv_to_neon_rgb(h, s, v, boost)
 	return r, g, b
 end
 
-local function resolve_xp_bar(hud_mgr)
-	if alive(state.bar) then
-		return state.bar
+local function add_candidate(list, seen, obj)
+	if obj and alive(obj) and not seen[obj] and type(obj.set_color) == "function" then
+		seen[obj] = true
+		table.insert(list, obj)
 	end
+end
 
+local function scan_panel_for_bars(panel, list, seen, depth)
+	if not panel or not alive(panel) or depth > 4 then
+		return
+	end
+	if type(panel.children) ~= "function" then
+		return
+	end
+	local ok, children = pcall(panel.children, panel)
+	if not ok or type(children) ~= "table" then
+		return
+	end
+	for _, child in ipairs(children) do
+		if alive(child) then
+			local name = type(child.name) == "function" and child:name() or nil
+			local name_str = name and tostring(name):lower() or ""
+			if name_str:find("xp") or name_str:find("exp") or name_str:find("rep") or name_str == "bar" or name_str:find("_bar") then
+				add_candidate(list, seen, child)
+			end
+			if type(child.children) == "function" then
+				scan_panel_for_bars(child, list, seen, depth + 1)
+			end
+		end
+	end
+end
+
+local function resolve_xp_bars(hud_mgr)
+	local found = {}
+	local seen = {}
+
+	-- 1. Стандартный / DAHM experience_hud скрипт и его bar
 	if hud_mgr and type(hud_mgr.script) == "function" then
 		local ok, xp_hud = pcall(hud_mgr.script, hud_mgr, GUI_EXPERIENCE_HUD_IDS)
-		if ok and type(xp_hud) == "table" and alive(xp_hud.bar) then
-			state.bar = xp_hud.bar
-			return state.bar
+		if ok and type(xp_hud) == "table" then
+			add_candidate(found, seen, xp_hud.bar)
+			add_candidate(found, seen, xp_hud.flash_bar)
+			if xp_hud.panel then
+				scan_panel_for_bars(xp_hud.panel, found, seen, 1)
+			end
+			if xp_hud.experience_panel then
+				scan_panel_for_bars(xp_hud.experience_panel, found, seen, 1)
+			end
 		end
 	end
 
-	return nil
+	-- 2. Фолбэк для кастомных HUD-модов (если они пересобирают шкалу репутации/опыта в других панелях)
+	if #found == 0 and hud_mgr and type(hud_mgr._hud) == "table" then
+		for _, hud_entry in pairs(hud_mgr._hud) do
+			if type(hud_entry) == "table" then
+				if type(hud_entry.bar) == "userdata" then
+					add_candidate(found, seen, hud_entry.bar)
+				end
+				if hud_entry.panel then
+					scan_panel_for_bars(hud_entry.panel, found, seen, 1)
+				end
+			end
+		end
+	end
+
+	state.bars = found
+	return found
+end
+
+local function hide_xp_in_waiting_lobby(hud_mgr)
+	if not hud_mgr or hud_mgr._showing_stats_screen then
+		return
+	end
+	if not Util or type(Util.is_in_state) ~= "function" then
+		return
+	end
+	local ok, in_lobby = pcall(Util.is_in_state, Util, "ingame_waiting_for_players")
+	if ok and in_lobby then
+		local xp_hud = type(hud_mgr.script) == "function" and hud_mgr:script(GUI_EXPERIENCE_HUD_IDS)
+		if xp_hud and alive(xp_hud.experience_panel) then
+			pcall(function()
+				xp_hud.experience_panel:set_visible(false)
+			end)
+			hud_mgr._xp_hud_hidden = true
+		end
+	end
 end
 
 module:post_hook(60, HUDManager, "load_hud", function(self, name)
-	if name and name:key() == GUI_EXPERIENCE_HUD_IDS:key() then
-		state.bar = nil
-		resolve_xp_bar(self)
-	end
+	state.bars = {}
+	resolve_xp_bars(self)
+	hide_xp_in_waiting_lobby(self)
+end, false)
+
+module:post_hook(70, HUDManager, "toggle_xp_panel", function(self, visible)
+	hide_xp_in_waiting_lobby(self)
+end, false)
+
+module:post_hook(70, HUDManager, "update_hud_visibility", function(self, name)
+	hide_xp_in_waiting_lobby(self)
 end, false)
 
 module:post_hook(60, HUDManager, "update", function(self, t, dt)
@@ -80,17 +159,31 @@ module:post_hook(60, HUDManager, "update", function(self, t, dt)
 		return
 	end
 
+	hide_xp_in_waiting_lobby(self)
+
 	-- Ограничиваем шаг dt, чтобы при просадках FPS или сворачивании окна не было резкого скачка цвета
 	local smooth_dt = math.min(dt, 0.05)
 
-	local bar = resolve_xp_bar(self)
-	if not alive(bar) then
+	local bars = state.bars
+	if not bars or #bars == 0 then
+		bars = resolve_xp_bars(self)
+	end
+	if not bars or #bars == 0 then
 		return
 	end
 
 	state.hue = (state.hue + smooth_dt * state.speed) % 1.0
 	local r, g, b = hsv_to_neon_rgb(state.hue, state.saturation, state.value, state.neon_boost)
-	pcall(function()
-		bar:set_color(Color(1, r, g, b))
-	end)
+	local col = Color(1, r, g, b)
+
+	for i = #bars, 1, -1 do
+		local bar = bars[i]
+		if alive(bar) then
+			pcall(function()
+				bar:set_color(col)
+			end)
+		else
+			table.remove(bars, i)
+		end
+	end
 end, false)
