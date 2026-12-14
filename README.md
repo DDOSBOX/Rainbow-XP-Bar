@@ -1,4 +1,8 @@
+
 # Rainbow XP Bar (DAHM)
+
+<img width="378" height="28" alt="YztgPM" src="https://github.com/user-attachments/assets/c5978ba6-3665-4079-8eaa-280d0d42ccd7" />
+
 
 **Author:** DDOSBOX  
 **Version:** 1.7.4
@@ -17,6 +21,8 @@ Smooth rainbow transition for the reputation / XP progress bar in PAYDAY: The He
 `OPTIONS -> MODS -> RAINBOW XP BAR`
 
 Four sliders. Use left/right to change a value:
+
+<img width="1920" height="1080" alt="20261214132514_1" src="https://github.com/user-attachments/assets/c18ff892-30f3-4db0-ba4e-72fb83fef706" />
 
 - **Cycle speed / Geschwindigkeit** — color cycle speed per second (`0.09` default).
 - **Saturation / Sättigung** — color strength (`1.0` default). `0.0` is grey.
