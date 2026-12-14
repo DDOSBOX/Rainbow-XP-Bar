@@ -1,50 +1,43 @@
 # Rainbow XP Bar (DAHM)
 
-<img width="378" height="28" alt="YztgPM" src="https://github.com/user-attachments/assets/2a1a2c22-0952-4bc6-9483-fa3f6c398ee2" />
-
-
 **Author:** DDOSBOX  
-**Version:** 1.4
+**Version:** 1.7.4
 
-Smooth neon rainbow transition for the reputation / XP progress bar in PAYDAY: The Heist. Works standalone with DAHM and alongside `_hud` or other custom HUD mods.
+Smooth rainbow transition for the reputation / XP progress bar in PAYDAY: The Heist. Works standalone with DAHM and alongside `_hud` or other custom HUD mods.
 
 ## Requirements
-- DAHM
+- DAHM with the `hud` module enabled
 
 ## Installation
-1. Extract `rainbow_xp_bar` into your DAHM modules directory.
-2. Enable **Rainbow XP Bar** in-game via `OPTIONS -> MODS -> MOD MANAGER -> AVAILABLE`.
+1. Remove the old `rainbow_xp_bar` folder from `mods/`.
+2. Extract this `rainbow_xp_bar` folder into `mods/`. The result is `mods/rainbow_xp_bar/base.lua`.
+3. Start the game and check `OPTIONS -> MODS`. **Rainbow XP Bar** must be in the list and enabled.
 
-## Configuration (`rainbow_xp.lua`)
-- `speed` — cycle speed per second (`0.09` by default; lower = slower/smoother).
-- `saturation` — color saturation (`0..1`).
-- `value` — brightness (`0..1`).
-- `neon_boost` — neon glow lift (`0..0.35`).
+## Settings
+`OPTIONS -> MODS -> RAINBOW XP BAR`
 
-v1.4
+Four sliders. Use left/right to change a value:
 
-Hid experience_panel during ingame_waiting_for_players (unless viewing the stats screen) to prevent overlap with player slots in the lobby load-out screen
+- **Cycle speed / Geschwindigkeit** — color cycle speed per second (`0.09` default).
+- **Saturation / Sättigung** — color strength (`1.0` default). `0.0` is grey.
+- **Brightness / Helligkeit** — bar brightness (`1.0` default).
+- **Neon glow / Neon-Leuchten** — extra light on the colors (`0.14` default).
 
-Hooked load_hud, toggle_xp_panel, update_hud_visibility, and update to enforce lobby visibility behavior
+Changes apply at once, also in the middle of a game. DAHM saves the values.
 
-v1.3
+The bar shows in the heist only. The mod checks the current game state: the
+panel is visible only in states that start with `ingame_`, except the load-out
+state `ingame_waiting_for_players`. The game also shows the panel on the
+mission end, victory and game over screens, so the panel is hidden there. The
+reputation and cash row of the results screen is part of this panel, so it is
+hidden too.
 
-Removed the hard dependency on [_hud] so the module works standalone on DAHM as well as alongside other custom HUD mods
+## Languages
+- English
+- German (Deutsch) — the option names and the help texts
 
-Added bar resolution across guis/experience_hud (bar, flash_bar, and matching bar elements) with a fallback scan of HUDManager._hud panels
-
-Added safer UI element handling (alive checks, pcall guards, and cleanup of invalid references)
-
-v1.2
-
-Lowered cycle speed (speed = 0.09) for smoother hue transitions
-
-Added a neon color profile (saturation = 1.0, value = 1.0, neon_boost = 0.14)
-
-Clamped frame delta time (math.min(dt, 0.05)) to prevent abrupt color jumps during frame drops or window focus changes
-
-Set author attribution to DDOSBOX and added README.md
-
-v1.1
-
-Packaged as a standalone DAHM module (base.lua + rainbow_xp.lua) hooking lib/managers/hudmanager with bar re-resolution on HUD load
+## How it works
+- Hooks `HUDManager:update` and recolors the XP bar bitmaps every frame.
+- Finds the bar in `guis/experience_hud` (`bar`, `flash_bar`, and bitmaps with
+  `bar` in the name).
+- Uses `Color` with values from 0 to 1, as the game does.
